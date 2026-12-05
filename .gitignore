@@ -1,2 +1,5 @@
 store/*.png
 *.zip
+dist/
+safari/**/build/
+safari/**/*.xcuserstate

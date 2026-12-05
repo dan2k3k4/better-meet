@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Better Meet",
+  "short_name": "Better Meet",
+  "description": "Better Meet for Google Meet: join muted, mute from any tab, get notified when someone is waiting, and see your time in the call.",
+  "version": "0.2.0",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png",
+    "256": "icons/icon-256.png",
+    "512": "icons/icon-512.png"
+  },
+  "action": {
+    "default_icon": {
+      "48": "icons/icon-48.png",
+      "96": "icons/icon-96.png",
+      "128": "icons/icon-128.png"
+    },
+    "default_title": "Better Meet: click to mute or unmute your Meet call"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "toggle-mic": {
+      "suggested_key": {
+        "default": "Alt+M"
+      },
+      "description": "Mute or unmute your Meet call"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "options.html"
+  }
+}

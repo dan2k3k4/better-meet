@@ -82,9 +82,44 @@ chrome.storage.sync.get(DEFAULTS, (opts) => {
     if (state !== mic) chrome.runtime.sendMessage({ type: 'mic', state: (mic = state) });
   }, 500);
 
+  function showWebNotification(type, text) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const isHotMic = type === 'hotmic';
+    const title = isHotMic ? 'Your mic is on in Meet' : 'Someone is waiting to join';
+    const body = isHotMic
+      ? 'You left the Meet tab with your microphone on. Click to mute.'
+      : text || 'Open Meet to admit them.';
+    const n = new Notification(title, { body, icon: chrome.runtime.getURL?.('icon.png') });
+    n.onclick = () => {
+      if (isHotMic) {
+        const btn = findToggle(/microphone/i);
+        if (btn && !isMuted(btn)) btn.click();
+      }
+      window.focus();
+      n.close();
+    };
+  }
+
+  function notify(type, text) {
+    chrome.runtime.sendMessage(text ? { type, text } : { type }, (res) => {
+      void chrome.runtime.lastError;
+      if (res && !res.handled) showWebNotification(type, text);
+    });
+  }
+
+  // Safari lacks chrome.notifications; request Web Notification permission on first user click in Meet.
+  if ((opts.hotMic || opts.notifyWaiting) && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+    chrome.runtime.sendMessage({ type: 'capabilities' }, (res) => {
+      void chrome.runtime.lastError;
+      if (res && !res.notifications) {
+        document.addEventListener('click', () => void Notification.requestPermission(), { once: true });
+      }
+    });
+  }
+
   if (opts.hotMic) {
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && mic === 'live') chrome.runtime.sendMessage({ type: 'hotmic' });
+      if (document.hidden && mic === 'live') notify('hotmic');
     });
   }
 
@@ -95,7 +130,7 @@ chrome.storage.sync.get(DEFAULTS, (opts) => {
         const text = n.textContent || '';
         if (/wants? to join/i.test(text)) {
           lastNotified = Date.now();
-          chrome.runtime.sendMessage({ type: 'waiting', text: text.trim().slice(0, 120) });
+          notify('waiting', text.trim().slice(0, 120));
           return;
         }
       }

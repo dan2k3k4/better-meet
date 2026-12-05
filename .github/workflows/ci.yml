@@ -17,24 +17,59 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check syntax
-        run: |
-          for f in *.js; do node --check "$f"; done
-          jq empty manifest.json
-          jq -e '.description | length <= 132' manifest.json # Chrome Web Store limit
-
-      - name: Package
-        run: make zip
+      - name: Build and test all browser packages
+        run: make test
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: better-meet
-          path: better-meet.zip
+          name: better-meet-chrome
+          path: dist/better-meet-chrome.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: better-meet-firefox
+          path: dist/better-meet-firefox.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: better-meet-safari
+          path: dist/better-meet-safari.zip
+
+  safari-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Package and compile Safari macOS extension
+        run: |
+          make safari
+          TOOL=$(xcrun --find safari-web-extension-packager 2>/dev/null || xcrun --find safari-web-extension-converter)
+          "$TOOL" dist/safari \
+            --project-location /tmp/safari-ci \
+            --app-name "Better Meet" \
+            --bundle-identifier "io.github.dan2k3k4.better-meet" \
+            --macos-only \
+            --swift \
+            --copy-resources \
+            --no-open \
+            --no-prompt \
+            --force
+          # Normalize case mismatch if packager capitalized the parent app bundle ID
+          find "/tmp/safari-ci/Better Meet/Better Meet.xcodeproj" -maxdepth 1 \( -name 'project.pbxproj' -o -name 'project.xcproj' \) \
+            -exec perl -pi -e 's/io\.github\.dan2k3k4\.Better-Meet/io.github.dan2k3k4.better-meet/g' {} +
+          xcodebuild \
+            -project "/tmp/safari-ci/Better Meet/Better Meet.xcodeproj" \
+            -scheme "Better Meet" \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
   # Only this job can write to the repo, and only for v* tags.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, safari-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -49,5 +84,9 @@ jobs:
         run: |
           test "v$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME" \
             || { echo "Tag $GITHUB_REF_NAME doesn't match manifest version"; exit 1; }
-          make zip
-          gh release create "$GITHUB_REF_NAME" better-meet.zip --generate-notes
+          make all
+          gh release create "$GITHUB_REF_NAME" \
+            dist/better-meet-chrome.zip \
+            dist/better-meet-firefox.zip \
+            dist/better-meet-safari.zip \
+            --generate-notes
