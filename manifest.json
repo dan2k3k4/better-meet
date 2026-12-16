@@ -3,7 +3,7 @@
   "name": "Better Meet",
   "short_name": "Better Meet",
   "description": "Better Meet for Google Meet: join muted, mute from any tab, get notified when someone is waiting, and see your time in the call.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "icons": {
     "48": "icons/icon-48.png",
     "96": "icons/icon-96.png",
